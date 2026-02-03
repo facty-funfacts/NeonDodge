@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Neon Dodger</title>
+<style>
+  body {
+    margin: 0;
+    background: radial-gradient(#111, #000);
+    color: white;
+    font-family: Arial, sans-serif;
+    text-align: center;
+    user-select: none;
+  }
+  canvas {
+    background: #0a0a0a;
+    display: block;
+    margin: 20px auto;
+    border: 2px solid #0ff;
+    box-shadow: 0 0 20px #0ff;
+  }
+  button {
+    padding: 10px 20px;
+    font-size: 16px;
+    background: #0ff;
+    border: none;
+    cursor: pointer;
+    display: none;
+  }
+</style>
+</head>
+<body>
+
+<h1>⚡ NEON DODGER ⚡</h1>
+<p>Survive. Level up. Don’t blink.</p>
+
+<canvas id="game" width="400" height="500"></canvas>
+<button onclick="restart()">Restart</button>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+const restartBtn = document.querySelector("button");
+
+let player, blocks, particles;
+let score = 0;
+let level = 1;
+let gameOver = false;
+let shake = 0;
+
+let highScore = localStorage.getItem("neonHigh") || 0;
+
+// Sounds (simple synth beeps)
+const beep = (freq, dur) => {
+  const ctxA = new AudioContext();
+  const osc = ctxA.createOscillator();
+  osc.frequency.value = freq;
+  osc.connect(ctxA.destination);
+  osc.start();
+  setTimeout(() => osc.stop(), dur);
+};
+
+function init() {
+  player = { x: 180, y: 440, w: 40, h: 40, speed: 7 };
+  blocks = [];
+  particles = [];
+  score = 0;
+  level = 1;
+  gameOver = false;
+  restartBtn.style.display = "none";
+}
+
+document.addEventListener("keydown", e => {
+  if (e.key === "ArrowLeft") player.x -= player.speed;
+  if (e.key === "ArrowRight") player.x += player.speed;
+});
+
+canvas.addEventListener("touchstart", e => {
+  const x = e.touches[0].clientX;
+  if (x < window.innerWidth / 2) player.x -= player.speed * 3;
+  else player.x += player.speed * 3;
+});
+
+function spawnBlock() {
+  blocks.push({
+    x: Math.random() * 360,
+    y: -40,
+    s: 30 + Math.random() * 20,
+    v: 3 + level
+  });
+}
+
+function explode(x, y) {
+  for (let i = 0; i < 20; i++) {
+    particles.push({
+      x, y,
+      vx: (Math.random() - 0.5) * 5,
+      vy: (Math.random() - 0.5) * 5,
+      life: 30
+    });
+  }
+}
+
+function update() {
+  if (gameOver) return;
+
+  ctx.save();
+  if (shake > 0) {
+    ctx.translate(Math.random()*10-5, Math.random()*10-5);
+    shake--;
+  }
+
+  ctx.clearRect(0,0,400,500);
+
+  // Player
+  ctx.fillStyle = "#0ff";
+  ctx.fillRect(player.x, player.y, player.w, player.h);
+
+  // Blocks
+  ctx.fillStyle = "#f0f";
+  blocks.forEach((b, i) => {
+    b.y += b.v;
+    ctx.fillRect(b.x, b.y, b.s, b.s);
+
+    if (
+      b.x < player.x + player.w &&
+      b.x + b.s > player.x &&
+      b.y < player.y + player.h &&
+      b.y + b.s > player.y
+    ) {
+      gameOver = true;
+      beep(120, 400);
+      explode(player.x + 20, player.y + 20);
+      shake = 15;
+      restartBtn.style.display = "inline-block";
+      if (score > highScore) {
+        highScore = score;
+        localStorage.setItem("neonHigh", highScore);
+      }
+    }
+
+    if (b.y > 500) {
+      blocks.splice(i,1);
+      score++;
+      if (score % 10 === 0) {
+        level++;
+        beep(600, 150);
+      }
+    }
+  });
+
+  // Particles
+  particles.forEach((p,i)=>{
+    p.x += p.vx;
+    p.y += p.vy;
+    p.life--;
+    ctx.fillStyle = "white";
+    ctx.fillRect(p.x,p.y,2,2);
+    if (p.life <= 0) particles.splice(i,1);
+  });
+
+  // UI
+  ctx.fillStyle = "white";
+  ctx.font = "16px Arial";
+  ctx.fillText("Score: "+score,10,20);
+  ctx.fillText("Level: "+level,10,40);
+  ctx.fillText("High: "+highScore,10,60);
+
+  ctx.restore();
+  requestAnimationFrame(update);
+}
+
+setInterval(spawnBlock, 900);
+init();
+update();
+
+function restart() {
+  init();
+  update();
+}
+</script>
+
+</body>
+</html>
